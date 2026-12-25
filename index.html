@@ -51,7 +51,7 @@ input[type=checkbox]{width:24px;height:24px;flex:none;accent-color:var(--red);ma
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;background:var(--card);border-radius:18px;padding:18px;margin:18px 0}
 .stack{display:grid;gap:12px}.soft{color:var(--soft)}
 </style></head><body>
-<div class="trial">نسخة تجريبية: التسجيل والصورة هنا ما ينحفظون.</div>
+<div class="trial" id="trial">نسخة تجريبية: التسجيل والصورة هنا ما ينحفظون.</div>
 <main>
 <section id="v-home">
  <div class="hero"><div class="in"><div><h1>كورس الرسم للأطفال</h1><p>طفلك يتعلم يرسم خطوة بخطوة ويّا كروب بعمره. اختار الكروب، عبّي الاستمارة، ودزها بالواتساب.</p><div class="facts" id="facts"></div></div>
@@ -80,12 +80,13 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;background:var(--ca
  <div class="terms"><h3>شروط التسجيل</h3><ol id="tl"></ol></div>
  <div><label class="chk"><input type="checkbox" id="ok" aria-describedby="e-ok"><span>نعم، قرأت الشروط وأوافق عليها جميعها</span></label><div class="er" id="e-ok"></div></div>
  <button class="btn">جهّز رسالة الواتساب</button></form></section>
-<section id="v-done" class="in" hidden><div class="narrow"><h2>بقت خطوة وحدة</h2><p>هاي رسالتك جاهزة. افتح الواتساب ودوس إرسال حتى يوصلنا التسجيل.</p><pre id="msg"></pre><div class="stack"><a class="btn wa" id="wa" target="_blank" rel="noopener">افتح الواتساب</a><button class="btn ghost" id="copy">انسخ الرسالة</button><button class="btn ghost" data-go="form">عدّل المعلومات</button><button class="btn ghost" id="again">تسجيل طالب ثاني</button></div></div></section>
+<section id="v-done" class="in" hidden><div class="narrow"><h2>بقت خطوة وحدة</h2><p>هاي رسالتك جاهزة. افتح الواتساب ودوس إرسال حتى يوصلنا التسجيل.</p><p id="saved" class="soft" role="status" style="margin-top:10px"></p><pre id="msg"></pre><div class="stack"><a class="btn wa" id="wa" target="_blank" rel="noopener">افتح الواتساب</a><button class="btn ghost" id="copy">انسخ الرسالة</button><button class="btn ghost" data-go="form">عدّل المعلومات</button><button class="btn ghost" id="again">تسجيل طالب ثاني</button></div></div></section>
 </main>
 <script>
 {
 // ===== كلشي ينعدل من هنا =====
 const CONFIG={
+ endpoint:'', // رابط كوكل اللي ينتهي بـ /exec
  where:{'حضوري':'المنصور، الداودي، شارع التانكي','أونلاين':'على كوكل ميت (Google Meet)'},
  dates:'من 8 شباط إلى 21 شباط',
  whatsapp:'9647702081111', // رقم الواتساب بصيغة 9647XXXXXXXXX
@@ -109,7 +110,21 @@ const CONFIG={
  ]};
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const F=['name','age','addr','phone','wphone'];
-let photo='';
+let photo='',sid='',sentKey='';
+$('trial').hidden=!!CONFIG.endpoint;
+async function jpeg(url){if(!url)return '';try{const i=new Image();i.src=url;await i.decode();const k=Math.min(1,1400/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.85)}catch(e){return ''}}
+async function register(){
+ if(!CONFIG.endpoint)return;
+ const g=grp(),v=i=>$(i).value.trim(),ph=digits(v('phone'));
+ sid=sid||Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+ const d={id:sid,name:v('name'),age:v('age'),address:v('addr'),phone:ph,whatsapp:$('same').checked?ph:digits(v('wphone')),mode:g.mode,group:g.name,terms:true};
+ const key=JSON.stringify(d)+photo;if(key===sentKey)return;
+ $('saved').textContent='جاي نحفظ معلوماتك...';
+ try{const had=!!photo;d.photo=await jpeg(photo);
+  const a=await(await fetch(CONFIG.endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(d)})).json();
+  if(!a.ok)throw 0;sentKey=key;$('saved').textContent=had&&!d.photo?'انحفظت معلوماتك، بس الصورة ما انقرت. جرب صورة ثانية من "عدّل المعلومات".':'انحفظت معلوماتك.'
+ }catch(e){$('saved').textContent='ما كدرنا نحفظ معلوماتك هسه، بس رسالة الواتساب توصلنا. لا تنسى ترسلها.'}}
+
 function setPhoto(f){if(photo)URL.revokeObjectURL(photo);photo=f?URL.createObjectURL(f):'';$('pv').hidden=$('px').hidden=!photo;if(photo)$('pv').src=photo;else $('pv').removeAttribute('src');$('pl').textContent=photo?'بدّل الصورة':'اختار صورة';if(!f)$('photo').value=''}
 let st={view:'home',mode:'حضوري',group:'h1'};
 const grp=()=>CONFIG.groups.find(g=>g.id===st.group)||CONFIG.groups[0];
@@ -156,9 +171,9 @@ $('photo').addEventListener('change',e=>{if(e.target.files[0])setPhoto(e.target.
 $('px').addEventListener('click',()=>setPhoto());
 $('same').addEventListener('change',()=>{$('wbox').hidden=$('same').checked;save()});
 $('f').addEventListener('input',e=>{const x=$('e-'+e.target.id);if(x){x.textContent='';e.target.removeAttribute('aria-invalid')}save()});
-$('f').addEventListener('submit',e=>{e.preventDefault();const bad=check();bad?$(bad).focus():go('done')});
+$('f').addEventListener('submit',e=>{e.preventDefault();const bad=check();if(bad)$(bad).focus();else{go('done');register()}});
 $('copy').addEventListener('click',async()=>{const b=$('copy');try{await navigator.clipboard.writeText($('msg').textContent);b.textContent='انتسخت'}catch(e){getSelection().selectAllChildren($('msg'));b.textContent='الرسالة محددة، انسخها'}setTimeout(()=>b.textContent='انسخ الرسالة',2000)});
-$('again').addEventListener('click',()=>{$('f').reset();setPhoto();go('home')});
+$('again').addEventListener('click',()=>{$('f').reset();setPhoto();sid=sentKey='';$('saved').textContent='';go('home')});
 addEventListener('hashchange',()=>{const v=location.hash.slice(1)||'home';if(v!==st.view&&$('v-'+v))go(v==='done'&&check()?'form':v,false)});
 const start=d=>{if(d?.vals){st={view:d.view,mode:d.mode,group:d.group};F.forEach((i,n)=>$(i).value=d.vals[n]||'');$('same').checked=d.same;$('ok').checked=d.ok}if(!$('v-'+st.view))st.view='home';draw();save()};
 draw();hot?.ready?hot.ready(start):start(hot?.data);
